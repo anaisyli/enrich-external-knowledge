@@ -83,9 +83,38 @@ python scripts/topic_plan.py build --vault "<知识库>"       # 先看可加 --
 - 按优先级排序，每轮最多 20 题，写 `识别\导入-第N轮.json`。
 - 调用 compile 的 `research.py import-plan`。由它加锁、查重，在知识库里生成 `plan.md`（顶部带识别摘要），并把竞品网站写进 `research-exclusions.json`。
 
-## 第五步：确认和调研
+## 第五步：确认
 
-把 `plan.md` 交给建库专员或项目负责人，勾一次“要调研”（重点项目抄送优化师）。识别时留下的颜色、疑问也在 `plan.md` 顶部，一起看。然后按 compile 的外部调研规则：`research.py approve` → 调研 → `research.py collect`。
+把 `plan.md` 交给建库专员或项目负责人，勾一次“要调研”（重点项目抄送优化师）。识别时留下的颜色、疑问也在 `plan.md` 顶部，一起看。勾完运行 compile 的 `research.py approve --vault "<知识库>"`。
+
+## 第六步：批量调研（授权后直接做，不再确认）
+
+用户说过“全部调研 / 按勾选的调研”，就是授权。不要再问，不要再核对一遍清单，直接开始第一题。
+
+**只读这些，别的都不读**：
+- 本节；
+- `<知识库>\05_数据与审核\70_构建状态\research\README.md`：调研规则和 answer 格式，整个任务只读一次；
+- `research_run.py next` 的输出。
+
+不要读 compile 的 `SKILL.md`、`pipeline-contract.md`，不要整份读 `todo.jsonl`。上下文被压缩后，也不要回头重读这些；运行一次 `research_run.py progress` 和 `next`，接着做就行。
+
+```
+python scripts/research_run.py preflight --vault "<知识库>"   # 只在开始时跑一次：搜索入口、锁、待办数
+python scripts/research_run.py next --vault "<知识库>" --size 4
+```
+
+循环做，直到 `left` 为 0：
+
+1. 对 `next` 给出的每一题：
+   - 搜索：有自己的联网搜索工具就用它。没有就用 `research_run.py search "<英文关键词>" --source crossref|openalex|wiki|web`。`web` 是终端抓网页搜索结果，时好时坏，搜不到就换学术来源。
+   - 读原文：`research_run.py fetch <网址> --find <关键词>`，从输出里**逐字**复制完整的一段话当摘录。
+   - **写完一题马上存**：`research\answer-<gap_key>.jsonl`，一题一个文件。查不到可靠来源就写 `"status": "not_found"` 并说明原因，然后接着做下一题。
+2. 这一批（3–5 题）写完，运行 `research.py collect --vault "<知识库>"`。
+   - 通过的入库，这一批就算完成。
+   - 没通过的，按列出的原因改它的 answer 文件。改两次还不过，就写成 `not_found`。
+3. 再运行 `next`，做下一批。不用逐批找用户确认。
+
+全部做完后，给用户一段汇总：入库几页、查不到几题（各自原因）、待抽检几页，再附上 `research_run.py progress` 的结果。
 
 ## 不要做
 
