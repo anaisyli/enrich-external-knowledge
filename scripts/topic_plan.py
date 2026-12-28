@@ -113,12 +113,29 @@ def client_hits(text: str, rules: dict, kb_lookup) -> list[str]:
     return found
 
 
+def overview_lines(vault: Path) -> list[str]:
+    """Light-profile vaults have one 产品-总览 page; its first table under ## 产品介绍 lists the product lines."""
+    for page in sorted((vault / "03_正式知识").glob("10_客户知识/**/产品-总览.md")):
+        text = page.read_text(encoding="utf-8")
+        part = text.split("## 产品介绍", 1)[-1] if "## 产品介绍" in text else ""
+        names = []
+        for line in part.split("\n## ", 1)[0].splitlines():
+            cells = [c.strip() for c in line.strip().strip("|").split("|")]
+            if line.lstrip().startswith("|") and len(cells) > 1 and cells[0] and not set(cells[0]) <= set("-: "):
+                names.append(cells[0])
+        if len(names) > 1:
+            return names[1:]  # first row is the header
+    return []
+
+
 def vault_context(vault: Path, kb_lookup) -> dict[str, Any]:
     pages = kb_lookup.load_pages(vault)
     rules = kb_lookup.load_rules(vault)
     # Product pages: named 产品系列-/产品大类- in newer vaults; older ones keep them under the product module folder.
     products = [p.title for p in pages if p.layer == "客户知识" and (p.stem.startswith(("产品系列-", "产品大类-"))
                 or "20_产品" in p.path.as_posix()) and not p.stem.startswith("产品-总览")]
+    if not products:
+        products = overview_lines(vault)
     return {"products": products[:40],
             "external": [p.title for p in pages if p.layer == "外部公共知识"][:60], "industry": rules.get("industry", ""), "rules": rules}
 
