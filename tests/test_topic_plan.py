@@ -69,21 +69,36 @@ class TopicPlanTests(unittest.TestCase):
 
     def test_build_refuses_uncovered_candidates_and_client_questions(self) -> None:
         topic_plan.prepare(self.ops, self.vault)
-        self.decide([{"id": "Q1", "question": "真空干燥机的产能有多大", "covers": ["T001"]}])
+        self.decide([{"id": "Q1", "question": "真空干燥机的产能有多大", "covers": ["T001"], "likely_source": "media"}])
         with self.assertRaises(OpsError) as caught:
             topic_plan.build(self.ops, self.vault, dry_run=True)
         message = str(caught.exception)
         self.assertIn("在问客户自己的事", message)
         self.assertIn("T002", message)  # neither covered nor dropped
-        self.decide([{"id": "Q1", "question": "真空干燥机的工作原理", "covers": ["T009"]}], {"T001": "x", "T002": "y"})
+        self.decide([{"id": "Q1", "question": "真空干燥机的工作原理", "covers": ["T009"], "likely_source": "media"}], {"T001": "x", "T002": "y"})
         with self.assertRaises(OpsError):
             topic_plan.build(self.ops, self.vault, dry_run=True)
+
+    def test_build_refuses_named_products_and_missing_source_kind(self) -> None:
+        topic_plan.prepare(self.ops, self.vault)
+        self.decide([{"id": "Q1", "question": "BPC-157 和 TB-500 的名称怎么核对", "covers": ["T001"], "likely_source": "academic"},
+                     {"id": "Q2", "question": "带式干燥在食品加工中的应用", "covers": ["T002"]}])
+        with self.assertRaises(OpsError) as caught:
+            topic_plan.build(self.ops, self.vault, dry_run=True)
+        message = str(caught.exception)
+        self.assertIn("BPC-157", message)
+        self.assertIn("Q2：likely_source", message)
+        # A standard number is not a product name; a named item with a stated reason passes.
+        self.decide([{"id": "Q1", "question": "ISO 9001 与 ISO-14001 的区别", "covers": ["T001"], "likely_source": "standard"},
+                     {"id": "Q2", "question": "SUS304 在食品设备中的应用", "covers": ["T002"], "likely_source": "association",
+                      "name_reason": "材料牌号，标准里有"}])
+        self.assertEqual(topic_plan.build(self.ops, self.vault, dry_run=True)["questions"], 2)
 
     def test_build_cuts_rounds_and_research_writes_the_plan(self) -> None:
         topic_plan.prepare(self.ops, self.vault)
         self.decide([{"id": "Q1", "question": "真空干燥机的工作原理", "covers": ["T001"], "keywords": ["K001"],
-                      "aliases": ["vacuum dryer principle"], "priority": "high"},
-                     {"id": "Q2", "question": "带式干燥在食品加工中的应用", "covers": ["T002"]}])
+                      "aliases": ["vacuum dryer principle"], "priority": "high", "likely_source": "media"},
+                     {"id": "Q2", "question": "带式干燥在食品加工中的应用", "covers": ["T002"], "likely_source": "association"}])
         dry = topic_plan.build(self.ops, self.vault, round_size=1, dry_run=True)
         self.assertEqual((dry["questions"], dry["rounds"], dry["this_round"]), (2, 2, 1))
         data = json.loads(Path(dry["input"]).read_text(encoding="utf-8"))

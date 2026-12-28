@@ -14,6 +14,9 @@
 8. 每个候选都要有去处：进某个题的 `covers`，或进 `dropped` 并写理由。
 9. `keywords` 挑和这个题对应的关键词编号，脚本会把它们的中英文写进别名；`aliases` 再补至少一个中文、一个英文叫法。
 10. `priority`：客户主推产品线、优化师标了优先的写 `high`，其余 `normal`。`build` 按优先级排序，每轮最多 20 题。
+11. **先想谁能回答。** 每题写 `likely_source`：standard / government / academic / association / media。只有同行、卖家网站会讲的题不出，写进 `dropped`。
+12. **题目问一类东西，不问一个品名。** 题目里不写具体品名、型号、简称（BPC-157、CJC-1295、5-AMINO）。品名放进 `section` 和 `aliases`。例：“BPC-157 的名称怎么核对” → “多肽的序列和命名一般怎么写”。品名有国际通用名、药典或标准条目的（semaglutide、SUS304），可以保留，写 `name_reason`。`build` 会拦下带型号样式品名、又没写 `name_reason` 的题。
+13. **“A 和 B 怎么区分”“简称指什么”“这个产品是不是某物”不出题。** 这是具体物料的身份，只能客户确认，写进 `dropped`，理由写“需客户确认”。话题库里的这类标题同样处理。
 
 ## 二、格式
 
@@ -22,7 +25,8 @@
   "schema": "topic-decisions.v1",
   "questions": [
     {"id": "Q01", "question": "真空带式干燥机适合哪些物料", "section": "真空带式干燥机", "module": "industry",
-     "covers": ["T013", "T057"], "keywords": ["K011"], "aliases": ["vacuum belt dryer suitable materials"], "priority": "high"}
+     "covers": ["T013", "T057"], "keywords": ["K011"], "aliases": ["vacuum belt dryer suitable materials"], "priority": "high",
+     "likely_source": "media"}
   ],
   "dropped": {"T023": "在问怎么挑供应商，是商业比较，不是行业知识"}
 }
@@ -35,11 +39,20 @@
 | `module` | `industry`（默认）、`product`、`solution`、`faq`、`other` |
 | `covers` | 候选编号（T / P 开头），至少一个 |
 | `keywords` | 关键词编号（K 开头），可空 |
+| `likely_source` | 谁能回答：standard、government、academic、association、media，必填 |
+| `name_reason` | 题目里保留具体品名时写理由（国际通用名、药典或标准条目），否则不写 |
 | `dropped` | 不出题的候选 → 理由 |
 
 ## 三、没有运营资料：按产品线
 
-`prepare --mode product_lines`（没有 `运营输入.jsonl` 时自动用）把客户产品页列成 P 开头的候选。每条产品线出 3–6 个公共题，从这几类里挑：工作原理、结构、类型对比、选型要点、适用物料和应用、相关标准和术语。客户资料里已经写得很清楚的方面不出题。
+`prepare --mode product_lines`（没有 `运营输入.jsonl` 时自动用）把客户产品页列成 P 开头的候选。
+
+1. **按话题出题，不按条数凑。** 先找几条产品线共用的话题，一个话题一题，`covers` 写上它覆盖的所有产品线。不要求每条线都有自己的题；整体 8–20 题就够，题少不是问题。
+2. 按行业挑题型：
+   - 设备、材料、零部件：工作原理、结构、类型对比、选型要点、适用物料和应用、相关标准和术语。
+   - 化学品、原料、多肽、药物：命名规则、检测方法能说明什么（纯度、含量、身份）、盐型和修饰、质量指标的含义、法规身份（批准、研究用途）的含义。
+3. 客户资料里已经写得很清楚的方面不出题。
+4. 第 11–13 条照样适用：每题要有 `likely_source`，题目不写具体品名，身份核对不出题。
 
 ## 四、build 之后
 

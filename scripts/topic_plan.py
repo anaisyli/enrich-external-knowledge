@@ -202,6 +202,16 @@ def material_page(m: dict[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
+SOURCE_KINDS = {"standard", "government", "academic", "association", "media"}
+# Code-like product names (BPC-157, CJC-1295, SS-31, 5-AMINO). Standard numbers are not names.
+NAMED = re.compile(r"(?<![A-Za-z0-9])(?:[A-Za-z]{1,6}-?\d{2,5}[A-Za-z]?|\d+-[A-Z]{2,})(?![A-Za-z0-9])")
+STANDARD_PREFIX = re.compile(r"^(ISO|IEC|EN|GB|ASTM|ASME|API|DIN|JIS|USP|EP|ICH|IEEE|UL|ANSI|BS|NF|AWS)", re.I)
+
+
+def named_items(text: str) -> list[str]:
+    return [m for m in NAMED.findall(text) if not STANDARD_PREFIX.match(m)]
+
+
 def validate(material: dict, decisions: dict, kb_lookup, rules: dict) -> list[str]:
     errors = []
     ids = {c["id"] for c in material["candidates"]}
@@ -230,6 +240,13 @@ def validate(material: dict, decisions: dict, kb_lookup, rules: dict) -> list[st
             errors.append(f"{qid}：priority 只能是 high / normal / low")
         if kb_lookup.classify(text, rules) == "客户专属":
             errors.append(f"{qid}：「{text}」在问客户自己的事，改成行业公共知识的问法，或把它的候选写进 dropped")
+        if q.get("likely_source") not in SOURCE_KINDS:
+            errors.append(f"{qid}：likely_source 写谁能回答这个题：{' / '.join(sorted(SOURCE_KINDS))}；"
+                          "只有卖家会讲的题不出，写进 dropped")
+        names = named_items(text)
+        if names and not str(q.get("name_reason") or "").strip():
+            errors.append(f"{qid}：题目里有具体品名或型号 {'、'.join(names[:3])}：改问这一类产品的通用知识，品名放进 section 和 aliases；"
+                          "它若有国际通用名、药典或标准条目，写 name_reason 说明")
         covered.update(q.get("covers") or [])
     dropped = decisions.get("dropped") or {}
     for cid, reason in dropped.items():
