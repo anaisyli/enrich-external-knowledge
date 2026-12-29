@@ -94,6 +94,43 @@ class TopicPlanTests(unittest.TestCase):
                       "name_reason": "材料牌号，标准里有"}])
         self.assertEqual(topic_plan.build(self.ops, self.vault, dry_run=True)["questions"], 2)
 
+    def test_named_items_skips_standards_and_specs_but_catches_codes(self) -> None:
+        for text in ["ASTM A312 与 ASME B16.5 的区别", "ICH Q11 和 GB/T 1234 讲什么", "ISO 9001 与 ISO-14001",
+                     "DN50 PN16 法兰", "IP67 防护等级", "C18 色谱柱与 UV214 检测", "SS316L 与 Q235B", "AC220V DC24V 电源", "N95 口罩"]:
+            self.assertEqual(topic_plan.named_items(text), [], text)
+        for text, name in [("BPC-157 是什么", "BPC-157"), ("GLP-1 类多肽", "GLP-1"), ("CJC1295 的结构", "CJC1295"),
+                           ("5-AMINO 的用途", "5-AMINO"), ("GHK-Cu 的铜配位", "GHK-Cu"), ("MOTS-c 的序列", "MOTS-c"),
+                           ("SS-31 的命名", "SS-31")]:
+            self.assertIn(name, topic_plan.named_items(text), text)
+
+    def test_build_refuses_identity_questions_and_bad_source_kind(self) -> None:
+        topic_plan.prepare(self.ops, self.vault)
+        self.decide([{"id": "Q1", "question": "这两种多肽简称指什么", "covers": ["T001"], "likely_source": "academic"},
+                     {"id": "Q2", "question": "两种干燥机怎么区分", "covers": ["T002"], "likely_source": "vendor"}])
+        with self.assertRaises(OpsError) as caught:
+            topic_plan.build(self.ops, self.vault, dry_run=True)
+        message = str(caught.exception)
+        self.assertIn("Q1：「这两种多肽简称指什么」在问具体物料的身份", message)
+        self.assertIn("Q2：「两种干燥机怎么区分」在问具体物料的身份", message)
+        self.assertIn("Q2：likely_source", message)
+        self.decide([{"id": "Q1", "question": "真空干燥机的工作原理", "covers": ["T001"], "likely_source": "media"},
+                     {"id": "Q2", "question": "带式与箱式干燥机的区别", "covers": ["T002"], "likely_source": "association"}])
+        dry = topic_plan.build(self.ops, self.vault, dry_run=True)
+        items = json.loads(Path(dry["input"]).read_text(encoding="utf-8"))["items"]
+        self.assertEqual(sorted(i["likely_source"] for i in items), ["association", "media"])
+
+    def test_overview_lines_reads_the_first_table_of_the_overview_page(self) -> None:
+        page = self.vault / "03_正式知识/10_客户知识/20_产品资料/产品-总览.md"
+        page.parent.mkdir(parents=True)
+        page.write_text("# 产品-总览\n\n## 产品目录\n\n| 中文类别 | 分类页 |\n| --- | --- |\n"
+                        "| [[02_源资料/产品分类/化妆品\\|化妆品多肽]] | [[a\\|b]] |\n| **GLP 多肽系列** | x |\n\n说明文字\n\n"
+                        "| 名称 | 编码 |\n| --- | --- |\n| 别的表 | 1 |\n\n## 参数\n\n| 名称 | 编码 |\n| --- | --- |\n| 型号 | 2 |\n",
+                        encoding="utf-8")
+        self.assertEqual(topic_plan.overview_lines(self.vault), ["化妆品多肽", "GLP 多肽系列"])
+        page.write_text("# 产品-总览\n\n## 参数\n\n| 名称 |\n| --- |\n| 型号 |\n\n## 产品介绍\n\n| 类别 |\n| --- |\n| 序列类多肽 |\n",
+                        encoding="utf-8")
+        self.assertEqual(topic_plan.overview_lines(self.vault), ["序列类多肽"])
+
     def test_build_cuts_rounds_and_research_writes_the_plan(self) -> None:
         topic_plan.prepare(self.ops, self.vault)
         self.decide([{"id": "Q1", "question": "真空干燥机的工作原理", "covers": ["T001"], "keywords": ["K001"],

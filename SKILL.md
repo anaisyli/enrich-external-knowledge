@@ -108,8 +108,8 @@ python scripts/research_run.py next --vault "<知识库>" --size 4
 1. 对 `next` 给出的每一题：
    - 搜索：有自己的联网搜索工具就用它。没有就用 `research_run.py search "<英文关键词>" --source crossref|openalex|wiki|web`。`web` 是终端抓网页搜索结果，时好时坏，搜不到就换学术来源。
    - 读原文：`research_run.py fetch <网址> --find <关键词>`，从输出里**逐字**复制完整的一段话当摘录。
-   - **写完一题马上存**：`research\answer-<gap_key>.jsonl`，一题一个文件。页面标题里不要用 `/` 或 `\`：文件名会被截断（“D/L 构型”会存成“L 构型.md”），写成“D 型与 L 型”。
-   - 重做一个已记 `not_found` 的题：先运行 compile 的 `research.py approve --vault "<知识库>" --gaps <gap_key>`，把它放回待办，再写 answer、collect。查不到可靠来源就写 `"status": "not_found"` 并说明原因，然后接着做下一题。
+   - **写完一题马上存**：`research\answer-<gap_key>.jsonl`，一题一个文件。页面标题里不要用 `/` 或 `\`：文件名会被截断（“D/L 构型”会存成“L 构型.md”），写成“D 型与 L 型”。查不到可靠来源就写 `"status": "not_found"` 并说明原因，然后接着做下一题。
+   - 重做一个已记 `not_found` 的题：先运行 compile 的 `research.py approve --vault "<知识库>" --gaps <gap_key>`，把它放回待办，再写 answer、collect。
 2. 这一批（3–5 题）写完，运行 `research.py collect --vault "<知识库>"`。
    - 通过的入库，这一批就算完成。
    - 没通过的，按列出的原因改它的 answer 文件。改两次还不过，就写成 `not_found`。

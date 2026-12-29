@@ -113,18 +113,42 @@ def client_hits(text: str, rules: dict, kb_lookup) -> list[str]:
     return found
 
 
+def table_cells(line: str) -> list[str]:
+    """Cells of one markdown table row; an escaped \\| (Obsidian link alias inside a table) does not split."""
+    row = line.strip()
+    row = row[1:] if row.startswith("|") else row
+    row = row[:-1] if row.endswith("|") and not row.endswith("\\|") else row
+    cells = []
+    for cell in re.split(r"(?<!\\)\|", row):
+        cell = re.sub(r"\[\[[^\]|]*?\\?\|([^\]]+)\]\]", r"\1", cell)  # [[path\|名称]] -> 名称
+        cell = re.sub(r"\[\[([^\]]+)\]\]", lambda m: m.group(1).split("/")[-1], cell)
+        cells.append(cell.replace("**", "").strip())
+    return cells
+
+
+def first_table(section: str) -> list[list[str]]:
+    rows: list[list[str]] = []
+    for line in section.splitlines():
+        if line.lstrip().startswith("|"):
+            cells = table_cells(line)
+            if cells and not all(set(c) <= set("-: ") for c in cells):
+                rows.append(cells)
+        elif rows:
+            break  # only the first table: later tables are something else
+    return rows
+
+
 def overview_lines(vault: Path) -> list[str]:
-    """Light-profile vaults have one 产品-总览 page; its first table under ## 产品介绍 lists the product lines."""
+    """Light-profile vaults have one 产品-总览 page; the first table under ## 产品介绍 lists the product lines.
+    Without that heading, the first section with a table is used."""
     for page in sorted((vault / "03_正式知识").glob("10_客户知识/**/产品-总览.md")):
-        text = page.read_text(encoding="utf-8")
-        part = text.split("## 产品介绍", 1)[-1] if "## 产品介绍" in text else ""
-        names = []
-        for line in part.split("\n## ", 1)[0].splitlines():
-            cells = [c.strip() for c in line.strip().strip("|").split("|")]
-            if line.lstrip().startswith("|") and len(cells) > 1 and cells[0] and not set(cells[0]) <= set("-: "):
-                names.append(cells[0])
-        if len(names) > 1:
-            return names[1:]  # first row is the header
+        sections = re.split(r"(?m)^## ", page.read_text(encoding="utf-8"))[1:]
+        preferred = [s for s in sections if s.startswith("产品介绍")]
+        for section in preferred + [s for s in sections if s not in preferred]:
+            rows = first_table(section)
+            names = [r[0] for r in rows[1:] if r and r[0]]  # first row is the header
+            if names:
+                return names
     return []
 
 
@@ -220,13 +244,23 @@ def material_page(m: dict[str, Any]) -> str:
 
 
 SOURCE_KINDS = {"standard", "government", "academic", "association", "media"}
-# Code-like product names (BPC-157, CJC-1295, SS-31, 5-AMINO). Standard numbers are not names.
-NAMED = re.compile(r"(?<![A-Za-z0-9])(?:[A-Za-z]{1,6}-?\d{2,5}[A-Za-z]?|\d+-[A-Z]{2,})(?![A-Za-z0-9])")
-STANDARD_PREFIX = re.compile(r"^(ISO|IEC|EN|GB|ASTM|ASME|API|DIN|JIS|USP|EP|ICH|IEEE|UL|ANSI|BS|NF|AWS)", re.I)
+# Code-like product names: BPC-157, CJC1295, SS-31, GLP-1, 5-AMINO, GHK-Cu, MOTS-c.
+# Plain names (Semaglutide, KPV) cannot be told from words; topic-planning.md rule 12 covers them.
+NAMED = re.compile(r"(?<![A-Za-z0-9])(?:[A-Za-z]{1,6}-\d{1,5}[A-Za-z]?|[A-Za-z]{1,6}\d{2,5}[A-Za-z]?|\d+-[A-Z]{2,}"
+                   r"|[A-Z]{2,6}-(?:[A-Z][a-z]|[a-z]))(?![A-Za-z0-9])")
+# A standard number as a whole (ASTM A312, ASME B16.5, ICH Q11, GB/T 1234, ISO-14001) is not a name.
+STANDARD_SPAN = re.compile(r"(?<![A-Za-z])(?:ISO|IEC|EN|GB(?:/T)?|ASTM|ASME|API|DIN|JIS|USP|EP|ICH|IEEE|UL|ANSI|BS|NF|AWS|SAE|NACE|AISI)"
+                           r"\s*[-/]?\s*[A-Z]{0,2}\d+[\w.\-/]*", re.I)
+# Common specifications and method terms, not products: DN50, PN16, IP67, M12, C18, UV214, AC220V, DC24V, SS316L, Q235B, PA66, N95.
+GENERIC_SPEC = re.compile(r"^(?:DN|PN|IP|M|C|UV|AC|DC|SS|Q|PA|N)\d", re.I)
 
 
 def named_items(text: str) -> list[str]:
-    return [m for m in NAMED.findall(text) if not STANDARD_PREFIX.match(m)]
+    return [m for m in NAMED.findall(STANDARD_SPAN.sub(" ", text)) if not GENERIC_SPEC.match(m)]
+
+
+# Identity questions only the client can answer (rule 13): "简称指什么", "是不是某物", "A 和 B 怎么区分".
+IDENTITY_ASK = re.compile(r"简称.{0,6}(?:指|是)什么|是不是|是否(?:为)?同一|(?:怎么|如何|怎样)(?:区分|核对|核验|辨别)|对应.{0,4}核验")
 
 
 def validate(material: dict, decisions: dict, kb_lookup, rules: dict) -> list[str]:
@@ -264,6 +298,9 @@ def validate(material: dict, decisions: dict, kb_lookup, rules: dict) -> list[st
         if names and not str(q.get("name_reason") or "").strip():
             errors.append(f"{qid}：题目里有具体品名或型号 {'、'.join(names[:3])}：改问这一类产品的通用知识，品名放进 section 和 aliases；"
                           "它若有国际通用名、药典或标准条目，写 name_reason 说明")
+        if IDENTITY_ASK.search(text):
+            errors.append(f"{qid}：「{text}」在问具体物料的身份（简称指什么、是不是某物、怎么区分或核对），只能客户确认；"
+                          "改问通用知识（如“X 与 Y 的区别在标准里怎么定义”），或把它的候选写进 dropped，理由写“需客户确认”")
         covered.update(q.get("covers") or [])
     dropped = decisions.get("dropped") or {}
     for cid, reason in dropped.items():
@@ -318,7 +355,7 @@ def build(ops_dir: Path, vault: Path, round_no: int = 1, round_size: int = ROUND
                       "question": q["question"].strip(), "module": q.get("module", "industry"),
                       "section": q.get("section") or (lines[0] if lines else ""), "product_line": "、".join(lines),
                       "aliases": aliases_for(q, keywords), "covered_topics": [c["zh"] or c["en"] for c in x["covers"]],
-                      "priority": x["priority"],
+                      "priority": x["priority"], "likely_source": q.get("likely_source", ""),
                       "source": f"{'话题库' if mode == 'topics' else '产品线'}：{x['covers'][0].get('source') or x['covers'][0]['zh']}"
                                 f"{' 等 ' + str(len(x['covers'])) + ' 条' if len(x['covers']) > 1 else ''}"})
     aside = material.get("set_aside") or {}
