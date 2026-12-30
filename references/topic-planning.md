@@ -14,7 +14,7 @@
 8. 每个候选都要有去处：进某个题的 `covers`，或进 `dropped` 并写理由。
 9. `keywords` 挑和这个题对应的关键词编号，脚本会把它们的中英文写进别名；`aliases` 再补至少一个中文、一个英文叫法。
 10. `priority`：客户主推产品线、优化师标了优先的写 `high`，其余 `normal`。`build` 按优先级排序，每轮最多 20 题。
-11. **先想谁能回答。** 每题写 `likely_source`：standard / government / academic / association / media。只有同行、卖家网站会讲的题不出，写进 `dropped`。
+11. **先想谁能回答。** 每题写 `likely_source`：standard / government / academic / association / handbook（非竞品权威工程手册，仅限通用公式、标准定义与工程机理） / media。只有同行、卖家网站会讲的题不出，写进 `dropped`。
 12. **题目问一类东西，不问一个品名。** 题目里不写具体品名、型号、简称（BPC-157、CJC-1295、5-AMINO）。品名放进 `section` 和 `aliases`。例：“BPC-157 的名称怎么核对” → “多肽的序列和命名一般怎么写”。品名有国际通用名、药典或标准条目的（semaglutide、SUS304），可以保留，写 `name_reason`。`build` 会拦下带型号样式品名、又没写 `name_reason` 的题。
 13. **“A 和 B 怎么区分”“简称指什么”“这个产品是不是某物”不出题。** 这是具体物料的身份，只能客户确认，写进 `dropped`，理由写“需客户确认”。话题库里的这类标题同样处理。`build` 会拦下“简称指什么、是不是、是否同一、怎么区分 / 核对 / 核验”这类问法；要问通用区别，写成“X 与 Y 的区别”。
 14. 品名检查不管标准号（ASTM A312、ICH Q11、GB/T 1234）和常见规格（DN50、PN16、IP67、M12、C18、SS316L、Q235B、N95）。纯英文品名（Semaglutide、KPV）脚本认不出，靠第 12 条自己避开。
@@ -40,7 +40,7 @@
 | `module` | `industry`（默认）、`product`、`solution`、`faq`、`other` |
 | `covers` | 候选编号（T / P 开头），至少一个 |
 | `keywords` | 关键词编号（K 开头），可空 |
-| `likely_source` | 谁能回答：standard、government、academic、association、media，必填 |
+| `likely_source` | 谁能回答：standard、government、academic、association、handbook、media，必填 |
 | `name_reason` | 题目里保留具体品名时写理由（国际通用名、药典或标准条目），否则不写 |
 | `dropped` | 不出题的候选 → 理由 |
 

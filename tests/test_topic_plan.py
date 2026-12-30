@@ -113,11 +113,11 @@ class TopicPlanTests(unittest.TestCase):
         self.assertIn("Q1：「这两种多肽简称指什么」在问具体物料的身份", message)
         self.assertIn("Q2：「两种干燥机怎么区分」在问具体物料的身份", message)
         self.assertIn("Q2：likely_source", message)
-        self.decide([{"id": "Q1", "question": "真空干燥机的工作原理", "covers": ["T001"], "likely_source": "media"},
+        self.decide([{"id": "Q1", "question": "真空干燥机的工作原理", "covers": ["T001"], "likely_source": "handbook"},
                      {"id": "Q2", "question": "带式与箱式干燥机的区别", "covers": ["T002"], "likely_source": "association"}])
         dry = topic_plan.build(self.ops, self.vault, dry_run=True)
         items = json.loads(Path(dry["input"]).read_text(encoding="utf-8"))["items"]
-        self.assertEqual(sorted(i["likely_source"] for i in items), ["association", "media"])
+        self.assertEqual(sorted(i["likely_source"] for i in items), ["association", "handbook"])
 
     def test_overview_lines_reads_the_first_table_of_the_overview_page(self) -> None:
         page = self.vault / "03_正式知识/10_客户知识/20_产品资料/产品-总览.md"

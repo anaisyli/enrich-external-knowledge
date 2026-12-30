@@ -243,7 +243,7 @@ def material_page(m: dict[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
-SOURCE_KINDS = {"standard", "government", "academic", "association", "media"}
+SOURCE_KINDS = {"standard", "government", "academic", "association", "handbook", "media"}
 # Code-like product names: BPC-157, CJC1295, SS-31, GLP-1, 5-AMINO, GHK-Cu, MOTS-c.
 # Plain names (Semaglutide, KPV) cannot be told from words; topic-planning.md rule 12 covers them.
 NAMED = re.compile(r"(?<![A-Za-z0-9])(?:[A-Za-z]{1,6}-\d{1,5}[A-Za-z]?|[A-Za-z]{1,6}\d{2,5}[A-Za-z]?|\d+-[A-Z]{2,}"
